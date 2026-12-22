@@ -1,0 +1,85 @@
+name: Build Release
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'CMakeLists.txt'
+      - 'third_party/**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+          - os: ubuntu-latest   # cross-compile Windows via mingw-w64 (runner is Linux/docker)
+            name: windows
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Linux deps
+        if: matrix.name == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake g++ libssl-dev
+
+      - name: Install mingw-w64 + cmake (cross-compile Windows on Linux)
+        if: matrix.name == 'windows'
+        run: sudo apt-get update && sudo apt-get install -y cmake mingw-w64
+
+      - name: Configure
+        run: |
+          if [ "${{ matrix.name }}" = "windows" ]; then
+            cmake -B build -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_SYSTEM_NAME=Windows \
+              -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+              -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+              -DCMAKE_EXE_LINKER_FLAGS="-static"
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release
+          fi
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect binary
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ "${{ matrix.name }}" = "windows" ]; then
+            cp build/kyl4conv.exe dist/kyl4conv-windows.exe
+          else
+            cp build/kyl4conv dist/kyl4conv-linux
+          fi
+
+      - uses: actions/upload-artifact@v3
+        with:
+          name: kyl4conv-${{ matrix.name }}
+          path: dist/
+
+      # Attach the binary to a per-run release so it survives the run and is downloadable.
+      - name: Attach binary to release
+        env:
+          FG_TOKEN: ${{ github.token }}
+          TAG: ci-$(date +%Y-%m-%d)
+        run: |
+          set -e
+          api="http://win-server:5000/api/v1/repos/thezizzle/kyl4win"
+          curl -s -X POST "$api/releases" -H "Authorization: token $FG_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"build $TAG\"}" -o /dev/null || true
+          rid=$(curl -s "$api/releases/tags/$TAG" -H "Authorization: token $FG_TOKEN" \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
+          if [ "${{ matrix.name }}" = "windows" ]; then f=dist/kyl4conv-windows.exe; else f=dist/kyl4conv-linux; fi
+          curl -s -X POST "$api/releases/$rid/assets?name=$(basename $f)" \
+            -H "Authorization: token $FG_TOKEN" -H "Content-Type: application/octet-stream" \
+            --data-binary @"$f" -o /dev/null -w "asset HTTP %{http_code}\n"

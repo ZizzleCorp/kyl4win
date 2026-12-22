@@ -1,0 +1,6 @@
+*.exfat
+*.ffpfsc
+*.ffpkg
+*.zar
+*.lz4.zar
+tests/zartolz4.zar
