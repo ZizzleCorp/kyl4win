@@ -70,7 +70,7 @@ jobs:
       - name: Attach binary to release
         env:
           FG_TOKEN: ${{ github.token }}
-          TAG: ci-$(date +%Y-%m-%d)
+          TAG: ci-$(date +%Y-%m-%d)-${{ matrix.name }}
         run: |
           set -e
           api="http://win-server:5000/api/v1/repos/thezizzle/kyl4win"
