@@ -71,7 +71,7 @@ jobs:
       # Attach the binary to a per-run GitHub release (via API).
       - name: Attach binary to release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.MY_TOKEN }}
           TAG: ci-$(date +%Y-%m-%d)-${{ matrix.name }}
         run: |
           set -e
