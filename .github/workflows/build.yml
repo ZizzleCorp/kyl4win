@@ -68,12 +68,20 @@ jobs:
           name: kyl4conv-${{ matrix.name }}
           path: dist/
 
-      # Attach the binary to a per-run GitHub release.
+      # Attach the binary to a per-run GitHub release (via API).
       - name: Attach binary to release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ci-$(date +%Y-%m-%d)-${{ matrix.name }}
         run: |
           set -e
+          api="https://api.github.com/repos/ZizzleCorp/kyl4win"
+          curl -s -X POST "$api/releases" -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" \
+            -d "{\"tag_name\":\"$TAG\",\"name\":\"build $TAG\"}" -o /dev/null || true
+          rid=$(curl -s "$api/releases/tags/$TAG" -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
           if [ "${{ matrix.name }}" = "windows" ]; then f=dist/kyl4conv-windows.exe; else f=dist/kyl4conv-linux; fi
-          gh release create "$TAG" "$f" --title "build $TAG" --notes "" || gh release upload "$TAG" "$f" --clobber
+          curl -s -X POST "$api/releases/$rid/assets?name=$(basename $f)" \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/octet-stream" --data-binary @"$f" -o /dev/null -w "asset HTTP %{http_code}\n"
