@@ -82,6 +82,6 @@ jobs:
           rid=$(curl -s "$api/releases/tags/$TAG" -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" | python3 -c "import json,sys; print(json.load(sys.stdin)['id'])")
           if [ "${{ matrix.name }}" = "windows" ]; then f=dist/kyl4conv-windows.exe; else f=dist/kyl4conv-linux; fi
-          curl -s -X POST "$api/releases/$rid/assets?name=$(basename $f)" \
+          curl -s -X POST "https://uploads.github.com/repos/ZizzleCorp/kyl4win/releases/$rid/assets?name=$(basename $f)" \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/octet-stream" --data-binary @"$f" -o /dev/null -w "asset HTTP %{http_code}\n"
