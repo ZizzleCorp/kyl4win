@@ -8,6 +8,12 @@ It creates and verifies KYL4 archives directly on Windows: no WSL, no external D
 
 > **AI-assisted:** this codebase was written with AI assistance (Claude Code); review before
 > relying on it in production.
+>
+> **Warnings:**
+> - The **Linux build is experimental** and needs testing before use.
+> - Possible **AI slop** — test before trusting outputs.
+> - **Test before files are deleted** (the `--delete-source` / TUI delete-source option removes
+>   the input after a successful conversion).
 
 ```
 kyl4conv.exe <in.zar | in.exfat | in.ffpfsc | in.ffpkg | .pkg | game_folder>
