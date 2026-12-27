@@ -987,6 +987,16 @@ struct TreeBuilder
 		return true;
 	}
 
+	// True when a node with this path already exists in the tree.
+	bool exists(std::string_view relPath)
+	{
+		std::string_view fileName;
+		std::string_view parentPath = relPath;
+		SplitFilenameFromPath(parentPath, fileName);
+		PackNode* parent = get_dir(parentPath);
+		return parent && find_subnode(nodeNames, parent, fileName);
+	}
+
 	bool add_file(std::string_view relPath, const fs::path& fullPath, uint64_t size)
 	{
 		std::string_view fileName;
@@ -2764,6 +2774,14 @@ static int pack_pkg(const std::wstring& inPathW, const std::wstring& outPath, in
 		if (!pkgReader.ReadEntryData(me, pkgcrypto::kDefaultDebugPasscode, data))
 		{
 			status::warn("Could not read metadata entry 0x" + std::to_string(me.id) + " (" + name + ")");
+			continue;
+		}
+		// The inner PFS can already hold the same sce_sys file (nptitle.dat, param.json, ...).
+		// Keep the inner copy and skip the CNT duplicate instead of aborting. Skipping must
+		// happen before metaBlobs.push_back so tb.files and metaBlobs stay in the same order.
+		if (tb.exists(rel))
+		{
+			status::warn("Metadata file already in package image, keeping the inner copy: " + rel);
 			continue;
 		}
 		if (!tb.add_file(rel, fs::path(), data.size()))
